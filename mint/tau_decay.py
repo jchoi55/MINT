@@ -98,7 +98,7 @@ def decay_taus(gst_path, out_dir=None, seed=4357, force=False):
             subprocess.run([DRIVER, paths["taus"], paths["daughters"], str(seed)],
                            check=True, stdout=fh, stderr=subprocess.STDOUT)
         with open(paths["log"]) as fh:
-            summary = [l for l in fh if "taus decayed" in l]
+            summary = [line for line in fh if "taus decayed" in line]
         print(f"{os.path.basename(gst_path)}: {n} taus -> "
               f"{summary[-1].strip() if summary else 'no summary in log'}")
     return read_daughters(paths["daughters"])

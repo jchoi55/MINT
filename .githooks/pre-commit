@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Reject commits that add or modify a file larger than MAX_FILE_MB (default 50).
+#
+# Enable once per clone:   git config core.hooksPath .githooks
+# Raise the limit once:    MAX_FILE_MB=80 git commit ...
+# Bypass (think twice):    git commit --no-verify
+#
+# The size checked is the staged blob, so what would enter history is what counts.
+
+set -euo pipefail
+
+MAX_FILE_MB="${MAX_FILE_MB:-50}"
+limit=$(( MAX_FILE_MB * 1024 * 1024 ))
+too_big=()
+
+while IFS= read -r -d '' path; do
+    size=$(git cat-file -s ":$path" 2>/dev/null || echo 0)
+    if [ "$size" -gt "$limit" ]; then
+        too_big+=("$(awk -v s="$size" 'BEGIN { printf "%.1f MB", s / 1048576 }')  $path")
+    fi
+done < <(git diff --cached --name-only --diff-filter=AM -z)
+
+if [ ${#too_big[@]} -gt 0 ]; then
+    echo "pre-commit: refusing files larger than $MAX_FILE_MB MB:" >&2
+    printf '  %s\n' "${too_big[@]}" >&2
+    echo "Unstage them (git restore --staged <path>) and add them to .gitignore." >&2
+    exit 1
+fi

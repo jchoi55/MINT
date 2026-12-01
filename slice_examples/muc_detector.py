@@ -160,9 +160,11 @@ class ConicalBoreTube:
     def __init__(self, material, z0, z1, r_bore0, r_bore1, r_out, name="tube"):
         self.material = material
         self.name = name
-        self._outer = dt.CylinderVolume(material, radius=r_out, length=z1 - z0,
-                                        center=(0.0, 0.0, 0.5 * (z0 + z1)),
-                                        name=name + "_outer")
+        # a TubeVolume with r_in = 0 is a solid cylinder that also has contains()
+        self._outer = dt.TubeVolume(material, r_in=0.0, r_out=r_out,
+                                    length=z1 - z0,
+                                    center=(0.0, 0.0, 0.5 * (z0 + z1)),
+                                    name=name + "_outer")
         self._bore = dt.ConeVolume(material, z0=z0, z1=z1,
                                    r0=r_bore0, r1=r_bore1, name=name + "_bore")
 

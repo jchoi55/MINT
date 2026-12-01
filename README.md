@@ -19,7 +19,13 @@ arbitrary detector locations and estimates neutrino event rates with ray tracing
 ```bash
 pip install .            # from the repository root
 pip install -e .[dev]    # editable install for development
+pip install .[genie]     # + writing GENIE flux ntuples (mint.genie_flux)
 ```
+
+The `genie` extra only adds `uproot`, which writes MINT's rays to a flat ROOT
+file. Turning that file into GENIE's `gsimple` flux format, and generating
+events with `gevgen_fnal`, also needs ROOT and a GENIE installation, which pip
+cannot provide; see `mint/genie_flux.py`.
 
 ## Quickstart
 
@@ -114,11 +120,13 @@ gzipped, both work.
 | `mint/detectors.py` | The `Detector` class and the `benchmark` instance |
 | `mint/detector_tools.py` | Materials and volumes to build detectors from |
 | `mint/beamline.py` | Shielding and material budget between the IP and the detector |
+| `mint/genie_flux.py` | Export rays as a GENIE `gsimple` flux ntuple (extra `[genie]`) |
 | `mint/mudecay_tools.py` | Polarized (N)LO muon-decay matrix elements and the vegas generator |
 | `mint/xsecs.py` | Neutrino cross sections (DIS, elastic, tridents, resonances) |
 | `mint/lattice_data/` | MAD-X TWISS files shipped with the package |
 | `MINT_examples/` | How the simulation works — beam optics, detector, rates, accelerator chain |
 | `physics_studies/` | The physics studies behind the paper |
+| `slice_examples/` | The neutrino slice through the collider detector: MINT volumes, and GENIE events in the MAIA geometry |
 | `tests/` | The invariants the results depend on (`pytest tests/`) |
 
 ## Tests
