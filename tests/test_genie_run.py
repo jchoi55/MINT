@@ -8,6 +8,7 @@ sample back into a rate.
 
 import os
 import stat
+import sys
 import textwrap
 
 import numpy as np
@@ -32,17 +33,30 @@ def fake_genie(tmp_path):
         echo "$@" > argv.txt
         echo "$GENIE|$GXMLPATH|$DYLD_LIBRARY_PATH" > env.txt
         i=0; while [ $i -lt 2000 ]; do echo "chatter line $i"; i=$((i+1)); done
-        # -o is the last pair
-        out=""; prev=""; for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
-        echo "ghep" > "$out"
+        # the "ghep" file just records how many events were asked for (-n)
+        out=""; n=""; prev=""
+        for a in "$@"; do
+            [ "$prev" = "-o" ] && out="$a"; [ "$prev" = "-n" ] && n="$a"; prev="$a"
+        done
+        echo "$n" > "$out"
         echo "input-flux" > input-flux.root
         echo "done"
         """))
+    # Like the real gntpc, write a ROOT file with a gst tree holding one entry
+    # per generated event: run_gevgen counts them before accepting the output.
     gntpc = genie / "bin" / "gntpc"
-    gntpc.write_text(textwrap.dedent("""\
+    gntpc.write_text(textwrap.dedent(f"""\
         #!/bin/sh
-        out=""; prev=""; for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
-        echo "gst" > "$out"
+        in=""; out=""; prev=""
+        for a in "$@"; do
+            [ "$prev" = "-i" ] && in="$a"; [ "$prev" = "-o" ] && out="$a"; prev="$a"
+        done
+        "{sys.executable}" -c '
+        import sys, numpy, uproot
+        n = int(open(sys.argv[1]).read())
+        with uproot.recreate(sys.argv[2]) as f:
+            f["gst"] = {{"Ev": numpy.ones(n)}}
+        ' "$in" "$out"
         """))
     for f in (gevgen, gntpc):
         f.chmod(f.stat().st_mode | stat.S_IEXEC)
@@ -142,6 +156,19 @@ def test_failed_job_is_reported_not_raised(fake_genie, flux_file, tmp_path):
     assert r["returncode"] == 3
     assert r["gst"] is None and r["gntpc_returncode"] is None
     assert "boom" in open(r["log"]).read()
+
+
+def test_empty_gntpc_output_is_not_accepted(fake_genie, flux_file, tmp_path):
+    # gntpc exits 0 and writes a file without a gst tree when gevgen died
+    # mid-run; that must not count as a finished job.
+    path, _, _ = flux_file
+    with open(fake_genie.binary("gntpc"), "w") as fh:
+        fh.write('#!/bin/sh\nout=""; prev=""\n'
+                 'for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done\n'
+                 ': > "$out"\n')
+    r = gt.run_gevgen(fake_genie, path, "nue", 10, tmp_path / "runs")
+    assert r["returncode"] == 0 and r["gntpc_returncode"] == 0
+    assert r["n_written"] == 0 and r["gst"] is None
 
 
 # ---------------------------------------------------------------------------
