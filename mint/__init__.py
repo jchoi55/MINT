@@ -23,6 +23,7 @@ The pieces you are most likely to touch:
 ``mint.xsecs``       neutrino cross sections (switchable backends)
 ``mint.plot_tools``  figure styling used by the example notebooks
 ``mint.genie_tools`` export a flux for GENIE event generation
+``mint.genie_flux``  export rays as a GENIE flux ntuple (extra ``[genie]``)
 ===================  =======================================================
 """
 
@@ -45,6 +46,7 @@ from mint import beamline
 from mint import beams
 from mint import plot_tools
 from mint import genie_tools
+from mint import genie_flux
 
 # The two classes most users construct directly.
 from mint.lattice_tools import Lattice
@@ -64,6 +66,7 @@ __all__ = [
     "beams",
     "plot_tools",
     "genie_tools",
+    "genie_flux",
     "Lattice",
     "MuDecaySimulator",
 ]
