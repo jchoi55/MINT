@@ -85,6 +85,7 @@ mint = [
   "xsec_data/**/*",
   "lattice_data/*",
   "genie_data/*",
+  "styles/*.mplstyle",
 ]
 
 [tool.setuptools.exclude-package-data]

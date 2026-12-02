@@ -1,7 +1,7 @@
 """Write the neutrino-slice flux as a GENIE gsimple ntuple for MAIA.
 
     source ~/Development/genie/setup-genie.sh
-    python slice_examples/genie/make_flux.py --n-evals 4e5 -o slice_flux
+    python slice_examples/make_flux.py --n-evals 4e5 -o slice_flux
 
 writes slice_flux.flat.root (MINT's rays, flat) and slice_flux.gsimple.root
 (what gevgen_fnal reads). Both beams and all four flavors go into one file.
@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 
 p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 p.add_argument("--n-evals", type=float, default=4e5, help="vegas evaluations per beam")
-p.add_argument("--gdml", default=HERE.parent / "MAIA_v0.gdml")
+p.add_argument("--gdml", default=HERE / "MAIA_v0.gdml")
 p.add_argument("-o", "--out", default="slice_flux", help="output file prefix")
 p.add_argument("--no-gsimple", action="store_true", help="only write the flat file")
 p.add_argument("--no-beam-dynamics", action="store_true",

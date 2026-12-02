@@ -1,0 +1,72 @@
+# The MINT figure style.
+#
+# Applied on `import mint` by mint.plot_tools.use_style(). To use it without
+# MINT's LaTeX setup:  plt.style.use("mint.styles.mint")
+#
+# It encodes what the paper figures share: serif (Computer Modern) text, inward
+# ticks on all four sides, frameless legends, thin gray grids, 14 pt labels on
+# a 5 in x 4 in canvas, and vector output cropped to the artists.
+
+# --- text --------------------------------------------------------------------
+font.family:        serif
+font.serif:         Computer Modern Roman, CMU Serif, DejaVu Serif, Times New Roman
+mathtext.fontset:   cm
+font.size:          13
+axes.labelsize:     14
+axes.titlesize:     13
+xtick.labelsize:    14
+ytick.labelsize:    14
+legend.fontsize:    12
+legend.title_fontsize: 12
+
+# --- figure and output -------------------------------------------------------
+figure.figsize:     5, 4
+figure.dpi:         110
+savefig.dpi:        400
+savefig.bbox:       tight
+savefig.pad_inches: 0.05
+
+# --- axes and ticks ----------------------------------------------------------
+axes.linewidth:     0.9
+axes.axisbelow:     True
+axes.prop_cycle:    cycler('color', ['3f90da', 'bd1f01', 'ffa90e', '94a4a2', '4daf4a', 'f781bf', 'a65628', '984ea3', '999999', 'e41a1c', 'dede00'])
+xtick.direction:    in
+ytick.direction:    in
+xtick.top:          True
+ytick.right:        True
+xtick.major.size:   5
+ytick.major.size:   5
+xtick.minor.size:   3
+ytick.minor.size:   3
+xtick.major.width:  0.8
+ytick.major.width:  0.8
+xtick.minor.width:  0.6
+ytick.minor.width:  0.6
+xtick.major.pad:    5
+ytick.major.pad:    4
+
+# --- lines, histograms, patches ----------------------------------------------
+lines.linewidth:    1.5
+lines.markersize:   4
+patch.linewidth:    1.0
+hatch.linewidth:    0.3
+errorbar.capsize:   0
+
+# --- legend ------------------------------------------------------------------
+legend.frameon:        False
+legend.handlelength:   1.6
+legend.handletextpad:  0.6
+legend.columnspacing:  1.0
+legend.labelspacing:   0.35
+legend.borderaxespad:  0.6
+
+# --- grid: off by default; ax.grid(True) draws it thin and gray --------------
+axes.grid:          False
+grid.color:         gray
+grid.linestyle:     -
+grid.linewidth:     0.25
+grid.alpha:         0.5
+
+# --- images ------------------------------------------------------------------
+image.cmap:         magma
+image.interpolation: nearest
