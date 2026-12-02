@@ -1,8 +1,12 @@
-"""GENIE flux export.
+"""GENIE flux export (mint.genie_tools).
 
 The export has to survive a round trip through a ROOT file and come back with
 the same shape and normalization, because a silent factor here becomes a silent
 factor in every event rate GENIE reports downstream.
+
+Resampling, normalization, and the command lines need only numpy. The tests
+that write a ROOT file take the ``uproot`` fixture and are skipped without the
+``[genie]`` extra.
 """
 
 import json
@@ -11,8 +15,6 @@ import numpy as np
 import pytest
 
 from mint import genie_tools as gt
-
-uproot = pytest.importorskip("uproot")
 
 
 # A falling power law, the shape a resampler is most likely to distort.
@@ -114,7 +116,7 @@ def _demo_fluxes(edges):
     return {"numubar": 1e10 * peak, "nue": 3e9 * peak, "nutaubar": 5e8 * peak}
 
 
-def test_root_round_trip_keeps_bins_and_contents(tmp_path):
+def test_root_round_trip_keeps_bins_and_contents(tmp_path, uproot):
     edges = gt.uniform_energy_edges(30.0, bin_width=0.1)
     fluxes = _demo_fluxes(edges)
     path = tmp_path / "flux.root"
@@ -133,7 +135,7 @@ def test_root_round_trip_keeps_bins_and_contents(tmp_path):
         assert json.loads(f["mint_metadata"])["baseline_km"] == 1300
 
 
-def test_written_axis_is_uniform_so_genie_needs_no_width_correction(tmp_path):
+def test_written_axis_is_uniform_so_genie_needs_no_width_correction(tmp_path, uproot):
     # ROOT's TH1::GetRandom treats bin content as a per-bin probability and
     # never divides by the width, so a variable-width axis would misrepresent a
     # density. Uniform bins make the two agree up to a constant.
@@ -145,7 +147,7 @@ def test_written_axis_is_uniform_so_genie_needs_no_width_correction(tmp_path):
     assert np.allclose(widths, widths[0])
 
 
-def test_write_rejects_bad_input(tmp_path):
+def test_write_rejects_bad_input(tmp_path, uproot):
     edges = gt.uniform_energy_edges(10.0, bin_width=0.5)
     good = np.ones(edges.size - 1)
     with pytest.raises(ValueError, match="unknown neutrino flavors"):
@@ -242,7 +244,7 @@ def test_gevgen_t2k_command_lists_every_species():
 # End to end
 # ---------------------------------------------------------------------------
 
-def test_export_flux_writes_everything_and_conserves_the_rate(tmp_path):
+def test_export_flux_writes_everything_and_conserves_the_rate(tmp_path, uproot):
     fluxes = {"numubar": COARSE_FLUX, "nue": 0.3 * COARSE_FLUX}
     rates = {flavor: 1e-8 * flux for flavor, flux in fluxes.items()}
 
@@ -278,7 +280,7 @@ def test_export_flux_writes_everything_and_conserves_the_rate(tmp_path):
         assert set(f.keys(cycle=False)) == {"flux_numubar", "flux_nue", "mint_metadata"}
 
 
-def test_export_flux_leaves_a_matching_grid_untouched(tmp_path):
+def test_export_flux_leaves_a_matching_grid_untouched(tmp_path, uproot):
     # The notebook builds the oscillated spectra directly on the GENIE grid, so
     # exporting must not re-interpolate them.
     edges = gt.uniform_energy_edges(30.0, bin_width=0.1)

@@ -75,10 +75,14 @@ class MuDecaySimulator:
             statistics; everything else is a reweighting of it.
         preloaded_events : dict, optional
             A sample from :meth:`save_events`, to skip generation entirely.
-        remove_ring_fraction : float or tuple
-            Fraction of the ring to exclude from decay placement. A float
-            removes a centred span; a tuple gives explicit start and end points.
-            0 keeps the whole ring.
+        remove_ring_fraction : float or (start, end)
+            Part of the lattice to leave out of the simulation, to spend the
+            sample on the decays that can reach a detector. A float ``f``
+            removes the central fraction ``f`` of the arc length, i.e. the span
+            from ``(1 - f) / 2`` to ``(1 + f) / 2``. A pair gives the removed
+            span explicitly, as fractions of the arc length with
+            ``0 <= start <= end <= 1``. No decay is placed in the removed span,
+            and the weights sum to the decays in the rest. 0 keeps everything.
         NLO : bool
             Include the O(alpha) radiative corrections to muon decay.
         mudecay_model : str
@@ -125,24 +129,8 @@ class MuDecaySimulator:
             self.cycles = cycles
         self.direction = direction
 
-        if isinstance(remove_ring_fraction, float) or isinstance(
-            remove_ring_fraction, int
-        ):
-            self.remove_ring_fraction = [
-                (1 - remove_ring_fraction) / 2,
-                (1 + remove_ring_fraction) / 2,
-            ]
-        elif isinstance(remove_ring_fraction, list) or isinstance(
-            remove_ring_fraction, tuple
-        ):
-            self.remove_ring_fraction = [
-                (1 - remove_ring_fraction[0]) / 2,
-                (1 + remove_ring_fraction[1]) / 2,
-            ]
-
-        else:
-            print("No remove_ring_fraction specified. Using all ring.")
-            self.remove_ring_fraction = [0, 0]
+        # [start, end] of the removed span, as fractions of the lattice arc length
+        self.remove_ring_fraction = self._removed_span(remove_ring_fraction)
 
         self.nuflavor = nuflavor
         if self.nuflavor in ("numu", "nuebar", "nutau"):
@@ -265,6 +253,32 @@ class MuDecaySimulator:
         self.weights_new_pol = self.weights.flatten() * numerator / denominator
 
         return self.weights_new_pol
+
+    @staticmethod
+    def _removed_span(remove_ring_fraction):
+        """[start, end] of the span left out of the simulation, as fractions of
+        the lattice arc length. See ``remove_ring_fraction`` in the constructor."""
+        if remove_ring_fraction is None:
+            return [0.5, 0.5]
+        if np.ndim(remove_ring_fraction) == 0:
+            f = float(remove_ring_fraction)
+            if not 0.0 <= f < 1.0:
+                raise ValueError(
+                    f"remove_ring_fraction must be in [0, 1), found {remove_ring_fraction}"
+                )
+            return [(1 - f) / 2, (1 + f) / 2]
+        if len(remove_ring_fraction) != 2:
+            raise ValueError(
+                "remove_ring_fraction must be a number or a (start, end) pair, "
+                f"found {remove_ring_fraction}"
+            )
+        start, end = (float(v) for v in remove_ring_fraction)
+        if not 0.0 <= start <= end <= 1.0 or end - start >= 1.0:
+            raise ValueError(
+                "remove_ring_fraction=(start, end) needs 0 <= start <= end <= 1 and "
+                f"must leave part of the lattice, found {remove_ring_fraction}"
+            )
+        return [start, end]
 
     @staticmethod
     def _muon_charge_for(nuflavor):
@@ -503,6 +517,35 @@ class MuDecaySimulator:
         # s_in_turn is the position of the muons within the covered section
         turn = np.floor(s_covered / C)
         self.s_in_turn = s_covered - turn * C
+
+        # Leave out part of the lattice (remove_ring_fraction): decays are placed
+        # only on the kept arc, [0, z_lo] and (z_hi, C] of every turn. The same
+        # uniform draw is mapped onto the kept path, so the sample stays uniform
+        # along it and every event lands where a decay can count. The kept path
+        # is shorter than the covered one by kept_fraction, which scales the
+        # weights below. Nothing here runs when no span is removed.
+        kept_fraction = 1.0
+        z_lo, z_hi = (C * f for f in self.remove_ring_fraction)
+        if z_hi > z_lo:
+            W = C - (z_hi - z_lo)  # kept arc per turn
+
+            def _kept(x):  # kept arc within [0, x] of one turn
+                return np.minimum(x, z_lo) + np.maximum(x - z_hi, 0.0)
+
+            # full turns, plus what the last, partial turn keeps
+            n_full = np.floor(self.cycles)
+            kept_s = n_full * W + _kept((self.cycles - n_full) * C)
+            if not kept_s > 0:
+                raise ValueError(
+                    "remove_ring_fraction removes every decay: the muons cover "
+                    f"{self.cycles:.3g} turns of the lattice, all inside the removed span."
+                )
+            kept_fraction = float(kept_s / covered_s)
+            s_kept = s_covered * kept_fraction  # uniform along the kept path
+            turn = np.minimum(np.floor(s_kept / W), n_full)
+            s_kept = np.clip(s_kept - turn * W, 0.0, W)
+            self.s_in_turn = np.where(s_kept < z_lo, s_kept, s_kept + (z_hi - z_lo))
+
         # True path length traveled, including the uncovered part of each turn
         self.s_muon = turn * C_machine + self.s_in_turn
 
@@ -568,48 +611,11 @@ class MuDecaySimulator:
 
         self.muon_lifetime = const.tau0_mu * self.pmu["E"] / const.m_mu
 
-        # Now, if we want to increase our efficiency in the simulation, we better force particles to be close to the detector in some way.
-        # Let's enforce this by clipping the s_in_turn range:
-        if (
-            C_machine > C
-            and self.remove_ring_fraction[0] != self.remove_ring_fraction[1]
-        ):
-            warnings.warn(
-                "remove_ring_fraction is not supported for lattices covering only "
-                "part of the machine (total_circumference > lattice length); "
-                "ignoring it."
-            )
-            self.remove_ring_fraction = [0.5, 0.5]
-        zacc_min = C * self.remove_ring_fraction[0]
-        zacc_max = C * self.remove_ring_fraction[1]
-        events_likely_within_acceptance = (self.s_in_turn <= zacc_min) | (
-            self.s_in_turn > zacc_max
-        )
-
-        # Now we move muons along an extra distance to fall within acceptance, paying the price of a smaller survival probability
-        shifted_events = ~events_likely_within_acceptance
-        deltaz_min = zacc_max - self.s_in_turn
-        deltaz_max = C - self.s_in_turn + zacc_min
-        shift_z = np.zeros(self.sample_size)
-        shift_z[shifted_events] = (
-            np.random.uniform(0, 1, shifted_events.sum())
-            * (deltaz_max[shifted_events] - deltaz_min[shifted_events])
-            + deltaz_min[shifted_events]
-        )
-
-        # Apply shift to s_in_this_turn and to the travel time of the muons
-        self.s_in_turn = self.s_in_turn + shift_z
-        self.mutimes += shift_z / self.vmu
-        self.s_muon = self.s_muon + shift_z
-        self.s_in_turn = self.s_in_turn % C
-
-        # Acceptance of the simulated region: after the shift ALL samples land
-        # in the kept window (natives at per-turn density 1/C, shifted ones at
-        # (C - W_acc)/C * 1/W_acc; combined exactly 1/W_acc), so each sample
-        # over-represents the uniform-ring measure by C/W_acc. Scale by
-        # W_acc/C to keep the decay estimator unbiased. No-op when nothing is
-        # removed (W_acc = C).
-        self.weights[:, 0] *= (zacc_min + (C - zacc_max)) / C
+        # Only the kept part of the lattice was sampled (remove_ring_fraction),
+        # so the exposure is shorter by kept_fraction. Exactly 1 when nothing
+        # is removed.
+        if kept_fraction != 1.0:
+            self.weights[:, 0] *= kept_fraction
 
         # Apply exponential suppression on total length travelled by muons
         self.weights[:, 0] *= (
@@ -774,6 +780,45 @@ class MuDecaySimulator:
         normalization=1,
         mask=None,
     ):
+        """Energy spectrum of the neutrinos that pass within ``det_radius`` of a point.
+
+        A neutrino is accepted if its straight path comes within ``det_radius``
+        of ``det_location`` while moving toward it, i.e. if it crosses a disk
+        of that radius facing it. The flux is the average over the disk.
+
+        Parameters
+        ----------
+        det_location : (x, y, z)
+            Center of the disk [cm]. Defaults to 1 km downstream, on the axis.
+        det_radius : float
+            Radius of the disk [cm].
+        ebins : int or array
+            Energy bin edges [GeV], or a number of bins. A number of bins
+            spans ``E_range`` if it is given, and the accepted energies
+            otherwise.
+        E_range : (E_min, E_max), optional
+            Keep only neutrinos in this open energy interval [GeV].
+        per_cm2 : bool
+            Divide by the area of the disk.
+        new_polarization : float, optional
+            Reweight to this muon polarization first.
+        normalization : float
+            Multiplies the result, e.g. the number of bunches per year.
+        mask : boolean array, optional
+            Restrict the sample, e.g. to the decays of one linac pass.
+
+        Returns
+        -------
+        edges, flux : arrays
+            Bin edges [GeV] and the flux per GeV in each bin (per cm^2 with
+            ``per_cm2``). If no neutrino is accepted, ``flux`` is an array of
+            zeros on the same bins.
+        """
+        E_range_given = E_range is not None
+
+        def _no_flux():
+            edges = np.histogram_bin_edges(np.empty(0), bins=ebins, range=E_range)
+            return edges, np.zeros(edges.size - 1)
 
         if mask is None:
             mask = np.ones(self.sample_size, dtype=bool)
@@ -820,12 +865,15 @@ class MuDecaySimulator:
         # Normalize accepted neutrino weights
         if np.sum(w) == 0:
             print("Warning: sum of weights is zero.")
-            return 0, 0
+            return _no_flux()
         nu_eff_ND = np.sum(w[in_acceptance]) / np.sum(w)
 
         if nu_eff_ND > 0:
             Enu_ND, flux_nu_ND_p = get_flux(
-                self.pnu["E"][mask][in_acceptance], w[in_acceptance], ebins
+                self.pnu["E"][mask][in_acceptance],
+                w[in_acceptance],
+                ebins,
+                E_range=E_range if E_range_given else None,
             )
 
             # Convert to flux per unit area per unit energy
@@ -837,13 +885,18 @@ class MuDecaySimulator:
             return Enu_ND, flux_nu_ND
         else:
             print("No flux through detector.")
-            return ebins, 0 * ebins[:-1]
+            return _no_flux()
 
 
-def get_flux(x, w, nbins):
-    hist1 = np.histogram(
-        x, weights=w, bins=nbins, density=False, range=(np.min(x), np.max(x))
-    )
+def get_flux(x, w, nbins, E_range=None):
+    """Weighted histogram of ``x``: (bin edges, summed weights per bin).
+
+    ``nbins`` is an array of edges or a number of bins. A number of bins spans
+    ``E_range``, or the range of ``x`` if it is not given.
+    """
+    if E_range is None:
+        E_range = (np.min(x), np.max(x))
+    hist1 = np.histogram(x, weights=w, bins=nbins, density=False, range=E_range)
 
     ans0 = hist1[1]
     ans1 = hist1[0]  # /(ans0[1]-ans0[0])

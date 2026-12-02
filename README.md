@@ -155,18 +155,29 @@ MINT's LaTeX setup, and `pt.use_style()` restores it after a style change.
 ## Tests
 
 ```bash
-pip install -e ".[dev]"
-pytest                    # the suite
+pip install -e ".[dev,genie]"
+pytest                    # the suite, about 10 s
 pytest --cov=mint         # with a coverage report
 ```
 
-Every push runs the suite on Python 3.10, 3.11 and 3.12, plus a `ruff` lint
+Every push runs the suite on Python 3.10, 3.11, and 3.12, plus a `ruff` lint
 pass. See `.github/workflows/tests.yml`.
 
-These check the properties the physics leans on: that the beam normalization
-closes including muon survival in the store, that the Courant–Snyder envelopes
-are self-consistent, that the detector column densities are what the rates
-assume, and that the cross-section backends agree.
+There is one test file per source module (`tests/test_xsecs.py` covers
+`mint/xsecs.py`), and `tests/conftest.py` holds what they share: a fixed random
+seed, the lattices, and a small beam sample. The tests check the properties the
+physics leans on against closed-form answers wherever one exists:
+
+- the muon decay spectra integrate to the muon width, including the O(α) correction;
+- the beam normalization closes, including muon survival in the store;
+- the Courant–Snyder envelopes are self-consistent;
+- chords, columns, and attenuation follow single rays through the detector and the beamline;
+- the cross sections match the measured CC scale, their kinematic thresholds, and each other across backends.
+
+Tests that write ROOT files need the `[genie]` extra, and the CT18 backend
+tests need `parton`. Both are skipped, with the reason printed, when the
+package is missing. A known defect is pinned by a test marked `xfail(strict=True)`,
+which fails as soon as the defect is fixed, so that the marker gets removed.
 
 ## AI usage 
 

@@ -29,7 +29,9 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          # [genie] brings uproot: without it the GENIE and tau-decay tests
+          # that write ROOT files are skipped.
+          pip install -e ".[dev,genie]"
 
       - name: Lint
         run: ruff check mint tests

@@ -107,6 +107,12 @@ ignore = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# -rs lists every skipped test with its reason, so a test that stops running
+# (a missing optional package, say) is visible in the log.
+addopts = "-rs --strict-markers"
+# An expected failure that starts passing is an error: the defect it pins was
+# fixed, and the marker should go.
+xfail_strict = true
 filterwarnings = ["ignore::PendingDeprecationWarning"]
 
 [tool.coverage.run]

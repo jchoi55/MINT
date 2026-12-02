@@ -1,8 +1,8 @@
 """Exporting rays to GENIE (mint.genie_flux).
 
 Only the parts that need neither ROOT nor GENIE are tested here: where rays
-enter the geometry, and the table handed to GENIE. Writing the flat file needs
-the optional extra (uproot) and is skipped without it.
+enter the geometry, and the table handed to GENIE. Writing the flat file takes
+the ``uproot`` fixture and is skipped without the ``[genie]`` extra.
 """
 
 import numpy as np
@@ -59,23 +59,9 @@ def test_entry_point_is_on_the_box_surface():
     np.testing.assert_allclose(start, o[:, hit] + path * d[:, hit], atol=1e-9)
 
 
-class FakeSim:
-    """The attributes of a placed MuDecaySimulator that flux_table reads."""
-
-    def __init__(self, nuflavor, E, origin, direction, w, t):
-        import vector
-        self.nuflavor = nuflavor
-        self.pnu = vector.array({"E": E, "px": E * direction[0],
-                                 "py": E * direction[1], "pz": E * direction[2]})
-        self.pos = vector.array({"x": origin[0], "y": origin[1], "z": origin[2]})
-        self.weights = np.asarray(w, float)[:, None]
-        self.mutimes_to_bunchx = np.asarray(t, float)
-
-
-def test_flux_table_units_and_weights():
+def test_flux_table_units_and_weights(ray_sim):
     o, d = rays(((0, 0, -1000), (0, 0, 1)), ((0, 0, -1000), (0, 0, -1)))
-    sim = FakeSim("numubar", np.array([100.0, 200.0]), o, d,
-                  w=[2.0, 3.0], t=[1e-9, 0.0])
+    sim = ray_sim("numubar", [100.0, 200.0], o, d, w=[2.0, 3.0], t=[1e-9, 0.0])
     tab = gf.flux_table([sim], exposure=10.0, box=BOX, margin=1.0)
 
     assert tab["E"].size == 1, "the ray moving away never enters"
@@ -98,10 +84,9 @@ def test_gdml_world_box(tmp_path):
     np.testing.assert_allclose(center, 0)
 
 
-def test_write_flat_roundtrip(tmp_path):
-    uproot = pytest.importorskip("uproot")
+def test_write_flat_roundtrip(tmp_path, ray_sim, uproot):
     o, d = rays(((0, 0, -1000), (0, 0, 1)))
-    sim = FakeSim("nue", np.array([50.0]), o, d, w=[1.0], t=[0.0])
+    sim = ray_sim("nue", 50.0, o, d)
     tab = gf.flux_table([sim], exposure=1.0, box=BOX)
     path = gf.write_flat(tmp_path / "f.root", tab, exposure_label="years")
     with uproot.open(path) as f:
@@ -111,10 +96,9 @@ def test_write_flat_roundtrip(tmp_path):
         np.testing.assert_array_equal(back[k], v)
 
 
-def test_write_flat_shuffles_rows_together(tmp_path):
-    """GENIE reads entries in order, so flavors must not come in blocks; the
+def test_write_flat_shuffles_rows_together(tmp_path, uproot):
+    """GENIE reads entries in order, so flavors must not come in blocks. The
     shuffle must move whole rows, not columns independently."""
-    uproot = pytest.importorskip("uproot")
     n = 200
     tab = {k: np.arange(n, dtype=float) for k in
            ("E", "px", "py", "pz", "vtxx", "vtxy", "vtxz", "vtxt", "dist", "wgt")}
