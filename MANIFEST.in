@@ -2,3 +2,4 @@ include README.md
 recursive-include mint/xsec_data *
 recursive-include mint/lattice_data *
 recursive-include mint/genie_data *
+recursive-include mint/styles *.mplstyle
