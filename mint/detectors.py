@@ -23,6 +23,7 @@ To describe your own detector, build a :class:`Detector` with your own module
 list rather than subclassing -- see ``MINT_examples/benchmark_detector.ipynb``.
 """
 
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
@@ -672,9 +673,24 @@ class Detector:
         D = self.dist if dist is None else dist
         return max(D - self.gap - self.rock_start, 0.0)
 
+    def rock_nucleon_column(self, dist=None):
+        """Nucleon column density of the rock upstream of the face [1/cm^2]."""
+        return self.rock.N * self.rock_length(dist=dist)
+
     @property
     def rock_column(self):
-        """Nucleon column density of the upstream rock [1/cm^2]."""
+        """Deprecated: the rock THICKNESS [cm], despite the name.
+
+        Kept so that code written as ``rock.N * det.rock_column`` gives the
+        same number. Use :meth:`rock_length` for the thickness and
+        :meth:`rock_nucleon_column` for the column density.
+        """
+        warnings.warn(
+            "Detector.rock_column is a length in cm. Use rock_length() for it, or "
+            "rock_nucleon_column() for the column density in 1/cm^2.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return self.rock_length()
 
     # ---- flux helpers (same signatures as ForwardDetector) -----------------
