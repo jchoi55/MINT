@@ -31,7 +31,7 @@ def fake_genie(tmp_path):
     gevgen.write_text(textwrap.dedent("""\
         #!/bin/sh
         # record the arguments and the environment the job saw
-        echo "$@" > argv.txt
+        printf "%s\\n" "$*" > argv.txt
         echo "$GENIE|$GXMLPATH|$DYLD_LIBRARY_PATH" > env.txt
         i=0; while [ $i -lt 2000 ]; do echo "chatter line $i"; i=$((i+1)); done
         # the "ghep" file just records how many events were asked for (-n)
