@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generate GENIE events for the neutrino slice through MAIA.
 #
-#   slice_examples/genie/run_gevgen.sh -f FLUX.gsimple.root [-n N] [-j J] [-o OUTDIR]
+#   slice_examples/run_gevgen.sh -f FLUX.gsimple.root [-n N] [-j J] [-o OUTDIR]
 #
 # Runs J independent gevgen_fnal jobs of N events each (different seeds and
 # run numbers), then converts each to the flat gst format with gntpc.
@@ -33,7 +33,7 @@ GENIE_HE_DATA="${GENIE_HE_DATA:-$HOME/Development/genie/data/genie_he_data}"
 SPLINES="${SPLINES:-$HOME/Development/genie/data/genie_xsec/GHE19_00a_00_000-k55-e5000-MAIA/gxspl-MAIA.xml}"
 TUNE="GHE19_00a_00_000"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-GDML="${GDML:-$HERE/../MAIA_v0.gdml}"
+GDML="${GDML:-$HERE/MAIA_v0.gdml}"
 
 FLUX=""; NEV=100; JOBS=4; OUTDIR="genie_events"; NSCAN=100000; RUN0=100
 while [ $# -gt 0 ]; do

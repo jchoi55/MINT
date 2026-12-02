@@ -123,11 +123,34 @@ gzipped, both work.
 | `mint/genie_flux.py` | Export rays as a GENIE `gsimple` flux ntuple (extra `[genie]`) |
 | `mint/mudecay_tools.py` | Polarized (N)LO muon-decay matrix elements and the vegas generator |
 | `mint/xsecs.py` | Neutrino cross sections (DIS, elastic, tridents, resonances) |
+| `mint/plot_tools.py` | The MINT figure style (`mint/styles/mint.mplstyle`) and plotting helpers |
 | `mint/lattice_data/` | MAD-X TWISS files shipped with the package |
 | `MINT_examples/` | How the simulation works — beam optics, detector, rates, accelerator chain |
 | `physics_studies/` | The physics studies behind the paper |
-| `slice_examples/` | The neutrino slice through the collider detector: MINT volumes, and GENIE events in the MAIA geometry |
+| `slice_examples/` | The neutrino slice through the collider detector: GENIE events in the MAIA geometry, from the MINT flux |
 | `tests/` | The invariants the results depend on (`pytest tests/`) |
+
+## Figure style
+
+Importing `mint` applies the MINT figure style, defined in one style sheet,
+`mint/styles/mint.mplstyle`: Computer Modern text (through LaTeX when it is
+installed), inward ticks on all four sides, frameless legends, thin gray grids,
+and 14 pt labels on a 5 in × 4 in canvas. Figures then only state what is
+specific to them:
+
+```python
+from mint import plot_tools as pt
+
+fig, ax = pt.std_fig(figsize=(5, 5))
+y, yerr = pt.weighted_hist(E, bins, weights=w)       # sum of weights and its MC error
+pt.stairs_band(ax, bins, y, yerr, color="crimson", label="signal")
+ax.grid(True)
+pt.legend_above(ax, ncol=2)                          # frameless, above the axes
+fig.savefig("plots/spectrum.pdf")                    # cropped to the artists
+```
+
+`plt.style.use("mint.styles.mint")` applies the same sheet without importing
+MINT's LaTeX setup, and `pt.use_style()` restores it after a style change.
 
 ## Tests
 

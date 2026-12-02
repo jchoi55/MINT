@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build GENIE cross-section splines for the neutrino slice through MAIA.
 #
-#   slice_examples/genie/make_splines.sh [-j N] [-o OUTDIR] [--freenuc FILE]
+#   slice_examples/make_splines.sh [-j N] [-o OUTDIR] [--freenuc FILE]
 #
 # Tune GHE19_00a_00_000 (HEDIS at NLO + GLRES + HENuEl + PhotonRES/COH),
 # 55 log-spaced knots up to 5000 GeV, all six flavors. This reproduces the
-# Fermilab product genie_xsec v3_06_02 GHE1900a00000-k55-e5000 (see ../README),
+# Fermilab product genie_xsec v3_06_02 GHE1900a00000-k55-e5000 (see README.md),
 # restricted to the nuclei that appear in MAIA_v0.gdml.
 #
 # Two stages, both parallel and both restartable (finished pieces are skipped):
