@@ -1,9 +1,12 @@
-"""Driving GENIE from Python.
+"""Driving GENIE from Python (mint.genie_tools).
 
 GENIE itself is not available on CI, so the runner is exercised against fake
 ``gevgen``/``gntpc`` scripts: what matters here is the environment, the
 directory layout, the bounded log, and the arithmetic that turns a shape-only
 sample back into a rate.
+
+The fake ``gntpc`` writes a real gst tree, so the tests that run a job (all of
+which need the ``flux_file`` fixture) are skipped without the ``[genie]`` extra.
 """
 
 import os
@@ -15,8 +18,6 @@ import numpy as np
 import pytest
 
 from mint import genie_tools as gt
-
-uproot = pytest.importorskip("uproot")
 
 
 @pytest.fixture
@@ -68,7 +69,7 @@ def fake_genie(tmp_path):
 
 
 @pytest.fixture
-def flux_file(tmp_path):
+def flux_file(tmp_path, uproot):
     edges = gt.uniform_energy_edges(30.0, bin_width=0.1)
     centers = 0.5 * (edges[1:] + edges[:-1])
     peak = np.exp(-0.5 * ((centers - 8.0) / 3.0) ** 2)
@@ -133,6 +134,14 @@ def test_each_flavor_gets_its_own_directory_and_a_bounded_log(fake_genie, flux_f
         assert len(log) <= 102                       # header + tail only
         assert "lines dropped" in log[1]
         assert log[-1] == "done"                     # the end is what survives
+
+
+def test_gst_output_reads_back_with_one_entry_per_event(fake_genie, flux_file, tmp_path):
+    path, _, _ = flux_file
+    r = gt.run_gevgen(fake_genie, path, "nue", 25, tmp_path / "runs")
+    assert r["n_written"] == 25
+    gst = gt.read_gst(r["gst"], branches=("Ev",))
+    assert set(gst) == {"Ev"} and gst["Ev"].shape == (25,)
 
 
 def test_parallel_jobs_get_distinct_runs_and_seeds(fake_genie, flux_file, tmp_path):
