@@ -1133,3 +1133,33 @@ def wrongsign_flux_trident_mc(
     L_rem = det_dist_cm - s
     w = chains_per_year / n_mc
     return np.histogram(E1[th1 * L_rem < det_radius_cm], bins=Enu_edges)[0] * w
+
+
+# ============================================================================
+# Oscillations of the primary beam
+# ----------------------------------------------------------------------------
+# At L ~ km and E ~ TeV the oscillation phases are ~1e-5, so the appearance
+# probability is P ~ |sum_i U_bi U*_ai dm2_i1 L / 2E|^2. Matter effects are
+# neglected: the potential is flavor diagonal and enters only at relative
+# order V L ~ 1e-3 for 5 km of rock.
+# ============================================================================
+
+# NuFIT 5.1, normal ordering [eV^2]: the fit behind const.UPMNS
+DM2_21, DM2_31 = 7.42e-5, 2.510e-3
+_OSC_FLAVOR = {"e": 0, "mu": 1, "tau": 2}
+
+
+def oscillation_probability(E_nu, L, alpha, beta, antineutrino=False):
+    """Vacuum three-flavor P(nu_alpha -> nu_beta) for E_nu [GeV] and baseline
+    L [cm]; alpha, beta in {"e", "mu", "tau"}."""
+    U = np.asarray(const.UPMNS)
+    if antineutrino:
+        U = U.conj()
+    a, b = _OSC_FLAVOR[alpha], _OSC_FLAVOR[beta]
+    E_nu = np.asarray(E_nu, float)
+    # dm2 L / 2E, with dm2 in eV^2, L in km and E in GeV
+    phase = 2 * 1.26693 * (L / 1e5) / E_nu
+    # unitarity removes the i = 1 term; expm1 keeps the 1e-5 phases exact
+    amp = float(a == b) + sum(U[b, i] * np.conj(U[a, i]) * np.expm1(-1j * dm2 * phase)
+                              for i, dm2 in ((1, DM2_21), (2, DM2_31)))
+    return np.abs(amp) ** 2
