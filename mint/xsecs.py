@@ -180,11 +180,25 @@ data_n = np.genfromtxt(
 ).T
 Enu_data = data_p[0]
 
-_alf_sigma_lightquark_CC_nu = interp1d(
+# The tabulated sigma is the inclusive CC total, and f_c, f_b are the charm and
+# bottom fractions of it. The light-quark part is the remainder.
+_alf_sigma_CC_nu = interp1d(
     Enu_data, (data_n[1] + data_p[1]) / 2 * 1e-36, **kwargs_interp
 )
+_alf_sigma_CC_nubar = interp1d(
+    Enu_data, (data_n[6] + data_p[6]) / 2 * 1e-36, **kwargs_interp
+)
+_alf_sigma_lightquark_CC_nu = interp1d(
+    Enu_data,
+    (data_n[1] * (1 - data_n[3] - data_n[4]) + data_p[1] * (1 - data_p[3] - data_p[4]))
+    / 2 * 1e-36,
+    **kwargs_interp,
+)
 _alf_sigma_lightquark_CC_nubar = interp1d(
-    data_p[0], (data_n[6] + data_p[6]) / 2 * 1e-36, **kwargs_interp
+    Enu_data,
+    (data_n[6] * (1 - data_n[8] - data_n[9]) + data_p[6] * (1 - data_p[8] - data_p[9]))
+    / 2 * 1e-36,
+    **kwargs_interp,
 )
 _alf_sigma_charm_CC_nu = interp1d(
     Enu_data,
@@ -256,7 +270,7 @@ def cc_nonisoscalar_correction(Enu, nuflavor, Z, A):
 # Cross-section backend switch
 # ----------------------------------------------------------------------------
 # "alfonso" (default): the shipped NNLO tables (Alfonso data files); NC uses
-#   the flat 0.335 x CC_light approximation of the original implementation.
+#   the flat 0.335 x CC approximation of the original implementation.
 # "ct18": MINT's own LO DIS calculation with CT18NNLO PDFs (mint.lo_dis) --
 #   the same PDF set, member and Q^2 cut as the differential samplers used in
 #   the physics examples, with a real NC calculation (chiral couplings + Z
@@ -330,7 +344,7 @@ def sigma_bottom_CC_nubar(Enu):
 def sigma_NC_nu(Enu):
     if _BACKEND == "ct18":
         return _CT18_TABLES["sigma_NC_nu"](Enu)
-    return 0.335 * _alf_sigma_lightquark_CC_nu(Enu)
+    return 0.335 * _alf_sigma_CC_nu(Enu)
 
 
 def sigma_NC_nubar(Enu):
@@ -338,8 +352,8 @@ def sigma_NC_nubar(Enu):
         return _CT18_TABLES["sigma_NC_nubar"](Enu)
     # 0.36 (not the nu value 0.335): calibrated against the real
     # chiral-coupling NC of the ct18 backend at 1-5 TeV, where
-    # NC_nubar/CC_light_nubar = 0.35-0.36 (nu: 0.33-0.34).
-    return 0.36 * _alf_sigma_lightquark_CC_nubar(Enu)
+    # NC_nubar/CC_nubar = 0.35-0.36 (nu: 0.33-0.34).
+    return 0.36 * _alf_sigma_CC_nubar(Enu)
 
 
 #: Flavor labels understood throughout MINT.

@@ -56,10 +56,10 @@ def test_cc_does_not_depend_on_the_lepton_flavor():
 
 
 def test_heavy_quark_fractions():
-    """Charm is 5% to 20% of CC at these energies, and bottom is below 1e-3 of charm."""
+    """Charm is 5% to 25% of CC at these energies, and bottom is below 1e-3 of charm."""
     for flavor in ("numu", "numubar"):
         frac = xsecs.sigma_charm_CC(E_GRID, flavor) / xsecs.sigma_CC(E_GRID, flavor)
-        assert np.all((frac > 0.05) & (frac < 0.20))
+        assert np.all((frac > 0.05) & (frac < 0.25))
     assert np.all(xsecs.sigma_bottom_CC_nu(E_GRID) < 1e-3 * xsecs.sigma_charm_CC_nu(E_GRID))
 
 
@@ -244,7 +244,7 @@ def test_backend_switching_is_reversible(ct18):
 
 def test_tabulated_nc_agrees_with_the_ct18_calculation(ct18):
     """The tabulated backend takes NC = 0.335 (nu) and 0.36 (nubar) times its
-    light-quark CC. Those factors were calibrated on the CT18 backend, which
+    inclusive CC. Those factors were calibrated on the CT18 backend, which
     computes NC from the chiral couplings, so the two must agree at 1 TeV to
     5 TeV. They do to 4%."""
     E = np.geomspace(1000.0, 5000.0, 5)
